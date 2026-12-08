@@ -11,6 +11,11 @@
 {% rd_page_header customer.name back_url=customers_url back_label=back_label %}{% end_rd_page_header %}
 {% include "inventory/_nav.html" %}
 
+{% if not read_only and transfer_form and transfer_form.has_stock %}
+  {% include "inventory/_transfer_to_customer.html" %}
+  <script src="{% static 'js/inventory-customer-ac.js' %}{{ static_cache_query }}" defer></script>
+{% endif %}
+
 {% if not read_only and return_form %}
   {% include "inventory/_return_to_main.html" %}
 {% endif %}

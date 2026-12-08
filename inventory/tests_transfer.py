@@ -346,3 +346,199 @@ class SharedCustomerAutocompleteTests(TransferTestBase):
         resp = self.client.get(reverse("inventory:employee_customers"))
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, "js/inventory-customer-ac.js")
+
+
+class TransferViewTests(TransferTestBase):
+    def setUp(self):
+        self._stock_hub(qty=10, main=20)
+        self.client.force_login(self.mgmt)
+        self.url = reverse("inventory:customer_detail", args=[self.hub.pk])
+
+    def _post(self, **overrides):
+        data = {
+            "action": "transfer",
+            "to_customer": self.shop.pk,
+            "to_customer_name": self.shop.name,
+            "product_line": self.line.pk,
+            "quantity": 4,
+            "notes": "",
+            "serials": "",
+        }
+        data.update(overrides)
+        return self.client.post(self.url, data)
+
+    def _transfers(self):
+        return SimStockMovement.objects.filter(movement_type=TRANSFER)
+
+    def test_panel_is_rendered_closed_for_management(self):
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="rd-transfer-panel"')
+        self.assertContains(resp, 'name="action" value="transfer"')
+        self.assertContains(resp, 'id="id_transfer_to_customer"')
+        self.assertContains(resp, 'id="id_transfer_to_customer_search"')
+        self.assertContains(resp, "js/inventory-customer-ac.js")
+        self.assertContains(resp, f'data-ac-exclude="{self.hub.pk}"')
+        self.assertFalse(resp.context["transfer_panel_open"])
+        # The line picker lists only what this customer holds, with the quantity.
+        self.assertContains(resp, "Hot (10)")
+        # The existing return panel is still there.
+        self.assertContains(resp, 'name="action" value="return"')
+
+    def test_panel_is_absent_for_employees(self):
+        self.client.force_login(self.emp)
+        resp = self.client.get(reverse("inventory:employee_customer_detail", args=[self.hub.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, 'id="rd-transfer-panel"')
+        self.assertNotContains(resp, "js/inventory-customer-ac.js")
+
+    def test_panel_is_absent_when_the_customer_holds_nothing(self):
+        resp = self.client.get(reverse("inventory:customer_detail", args=[self.shop.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, 'id="rd-transfer-panel"')
+
+    def test_post_moves_stock_and_returns_to_the_open_panel(self):
+        resp = self._post(notes="Shortage cover")
+        self.assertRedirects(resp, f"{self.url}?transfer=1", fetch_redirect_response=False)
+        self.assertEqual(self._qty(self.hub), 6)
+        self.assertEqual(self._qty(self.shop), 4)
+        movement = self._transfers().get()
+        self.assertEqual(movement.notes, "Shortage cover")
+        self.assertEqual(movement.created_by_id, self.mgmt.pk)
+
+        page = self.client.get(resp["Location"])
+        self.assertTrue(page.context["transfer_panel_open"])
+        self.assertContains(page, "Moved 4 × Hot from “Hub Dealer” to “Short Shop”.")
+        self.assertContains(page, "Hot (6)")
+
+    def test_post_with_serials_moves_the_cards(self):
+        receive_main_stock(
+            product_line=self.line, qty=1, notes="", user=self.mgmt, serials=["5551"]
+        )
+        allocate_to_customer(
+            customer=self.hub,
+            product_line=self.line,
+            qty=1,
+            notes="",
+            user=self.mgmt,
+            serials=["5551"],
+        )
+        resp = self._post(quantity=1, serials="5551\n")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(SimCard.objects.get(serial_or_iccid="5551").customer_id, self.shop.pk)
+
+    def test_post_without_a_picked_customer_is_rejected(self):
+        resp = self._post(to_customer="", to_customer_name="Short")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Choose the receiving customer from the suggestions.")
+        self.assertTrue(resp.context["transfer_panel_open"])
+        # What the user typed is kept so they can pick again.
+        self.assertContains(resp, 'value="Short"')
+        self.assertFalse(self._transfers().exists())
+        self.assertEqual(self._qty(self.hub), 10)
+
+    def test_post_with_a_name_that_no_longer_matches_the_pick_is_rejected(self):
+        resp = self._post(to_customer_name="Somebody Else")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Choose the receiving customer from the suggestions.")
+        self.assertFalse(self._transfers().exists())
+        self.assertIsNone(self._qty(self.shop))
+
+    def test_post_accepts_the_picked_name_in_any_case_or_spacing(self):
+        resp = self._post(to_customer_name="  short shop ")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self._qty(self.shop), 4)
+
+    def test_post_to_the_same_customer_is_rejected(self):
+        resp = self._post(to_customer=self.hub.pk, to_customer_name=self.hub.name)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Choose a different customer")
+        self.assertFalse(self._transfers().exists())
+        self.assertEqual(self._qty(self.hub), 10)
+
+    def test_post_to_an_inactive_customer_is_rejected(self):
+        self.shop.is_active = False
+        self.shop.save(update_fields=["is_active"])
+        resp = self._post()
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(self._transfers().exists())
+        self.assertEqual(self._qty(self.hub), 10)
+
+    def test_post_above_available_shows_the_limit_under_quantity(self):
+        resp = self._post(quantity=11)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Only 10 available.")
+        self.assertFalse(self._transfers().exists())
+        self.assertEqual(self._qty(self.hub), 10)
+
+    def test_post_for_a_line_the_customer_does_not_hold_is_rejected(self):
+        other_line = ProductLine.objects.create(company=self.company, name="Partner")
+        receive_main_stock(product_line=other_line, qty=5, notes="", user=self.mgmt)
+        resp = self._post(product_line=other_line.pk)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(self._transfers().exists())
+        self.assertEqual(self._main_qty(other_line), 5)
+
+    def test_employee_post_changes_nothing(self):
+        self.client.force_login(self.emp)
+        url = reverse("inventory:employee_customer_detail", args=[self.hub.pk])
+        resp = self.client.post(
+            url,
+            {
+                "action": "transfer",
+                "to_customer": self.shop.pk,
+                "product_line": self.line.pk,
+                "quantity": 4,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(self._transfers().exists())
+        self.assertEqual(self._qty(self.hub), 10)
+
+        management_url_resp = self.client.post(
+            self.url,
+            {
+                "action": "transfer",
+                "to_customer": self.shop.pk,
+                "product_line": self.line.pk,
+                "quantity": 4,
+            },
+        )
+        self.assertNotEqual(management_url_resp.status_code, 302)
+        self.assertEqual(self._qty(self.hub), 10)
+
+    def test_transfer_line_query_opens_the_panel_with_the_line_selected(self):
+        other_line = ProductLine.objects.create(company=self.company, name="Partner")
+        receive_main_stock(product_line=other_line, qty=5, notes="", user=self.mgmt)
+        allocate_to_customer(
+            customer=self.hub, product_line=other_line, qty=3, notes="", user=self.mgmt
+        )
+        resp = self.client.get(self.url, {"transfer_line": other_line.pk})
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.context["transfer_panel_open"])
+        self.assertContains(
+            resp, f'<option value="{other_line.pk}" selected>Partner (3)</option>', html=True
+        )
+
+    def test_unknown_transfer_line_query_is_ignored(self):
+        for value in ("abc", "999999"):
+            with self.subTest(value=value):
+                resp = self.client.get(self.url, {"transfer_line": value})
+                self.assertEqual(resp.status_code, 200)
+                self.assertTrue(resp.context["transfer_panel_open"])
+
+    def test_single_line_is_preselected(self):
+        resp = self.client.get(self.url)
+        self.assertContains(
+            resp, f'<option value="{self.line.pk}" selected>Hot (10)</option>', html=True
+        )
+
+    def test_return_to_main_still_works_on_the_same_page(self):
+        resp = self.client.post(
+            self.url,
+            {"action": "return", "product_line": self.line.pk, "quantity": 2, "notes": ""},
+        )
+        self.assertRedirects(resp, self.url, fetch_redirect_response=False)
+        self.assertEqual(self._qty(self.hub), 8)
+        self.assertEqual(self._main_qty(), 12)
+        self.assertFalse(self._transfers().exists())
