@@ -657,3 +657,49 @@ class TransferHistoryTests(TransferTestBase):
         with CaptureQueriesContext(connection) as ctx:
             self.client.get(url)
         return len(ctx)
+
+
+class TransferArabicTests(TransferTestBase):
+    def test_transfer_flow_reads_in_arabic(self):
+        from django.conf import settings
+        from django.utils import translation
+
+        self._stock_hub(qty=10, main=20)
+        self.client.force_login(self.mgmt)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "ar"
+        with translation.override("ar"):
+            url = reverse("inventory:customer_detail", args=[self.hub.pk])
+            page = self.client.get(url)
+            self.assertContains(page, "نقل لزبون آخر")
+            self.assertContains(page, "الزبون المستلم")
+            self.assertContains(page, 'data-inv-label-transfer="نقل لزبون"')
+
+            rejected = self.client.post(
+                url,
+                {
+                    "action": "transfer",
+                    "to_customer": "",
+                    "product_line": self.line.pk,
+                    "quantity": 2,
+                },
+            )
+            self.assertContains(rejected, "اختر الزبون المستلم من قائمة الاقتراحات.")
+
+            done = self.client.post(
+                url,
+                {
+                    "action": "transfer",
+                    "to_customer": self.shop.pk,
+                    "to_customer_name": self.shop.name,
+                    "product_line": self.line.pk,
+                    "quantity": 2,
+                },
+                follow=True,
+            )
+            self.assertContains(done, "تم نقل 2 × Hot من «Hub Dealer» إلى «Short Shop».")
+
+            movements = self.client.get(reverse("inventory:movements"))
+            self.assertContains(movements, "نقل بين الزبائن")
+            self.assertContains(
+                movements, '<span class="rd-text-muted small">إلى</span>', html=True
+            )
