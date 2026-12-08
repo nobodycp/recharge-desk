@@ -65,6 +65,7 @@ class SimStockMovement(models.Model):
         MAIN_RECEIVE = "main_receive", _("Main receive")
         ALLOCATE_TO_CUSTOMER = "allocate_to_customer", _("Allocate to customer")
         RETURN_FROM_CUSTOMER = "return_from_customer", _("Return from customer")
+        CUSTOMER_TRANSFER = "customer_transfer", _("Transfer between customers")
         ADJUSTMENT = "adjustment", _("Adjustment")
         DAMAGED = "damaged", _("Damaged")
         MANUAL_SALE = "manual_sale", _("Manual sale")
@@ -104,6 +105,17 @@ class SimStockMovement(models.Model):
         on_delete=models.SET_NULL,
         related_name="sim_stock_movements",
         verbose_name=_("customer"),
+        null=True,
+        blank=True,
+    )
+    # Customer transfers only: ``customer`` is the source, this is the receiver.
+    # Stored rather than read from ``to_balance`` because deleting an empty
+    # balance row nulls that link and the history must still name both sides.
+    to_customer = models.ForeignKey(
+        "customers.Customer",
+        on_delete=models.SET_NULL,
+        related_name="sim_stock_movements_received",
+        verbose_name=_("receiving customer"),
         null=True,
         blank=True,
     )
