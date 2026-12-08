@@ -584,3 +584,76 @@ class TransferRowActionTests(TransferTestBase):
         source = open(finders.find("js/inventory-actions.js"), encoding="utf-8").read()
         self.assertIn("d.invTransferUrl", source)
         self.assertIn("d.invLabelTransfer", source)
+
+
+class TransferHistoryTests(TransferTestBase):
+    def setUp(self):
+        self._stock_hub(qty=10, main=20)
+        self.movement = self._transfer(qty=4, notes="Shortage cover")
+        self.client.force_login(self.mgmt)
+
+    def test_movements_page_names_both_customers(self):
+        resp = self.client.get(
+            reverse("inventory:movements"), {"movement_type": TRANSFER}
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([m.pk for m in resp.context["page_obj"]], [self.movement.pk])
+        self.assertContains(resp, "Transfer between customers")
+        self.assertContains(resp, '<span class="rd-text-muted small">From</span>', html=True)
+        self.assertContains(resp, '<span class="rd-text-muted small">To</span>', html=True)
+        self.assertContains(resp, "Hub Dealer")
+        self.assertContains(resp, "Short Shop")
+        self.assertContains(resp, "Shortage cover")
+
+    def test_movements_filter_finds_a_transfer_by_either_customer(self):
+        url = reverse("inventory:movements")
+        by_receiver = self.client.get(url, {"customer": "Short"})
+        self.assertIn(self.movement.pk, [m.pk for m in by_receiver.context["page_obj"]])
+        by_source = self.client.get(url, {"customer": "Hub", "movement_type": TRANSFER})
+        self.assertEqual([m.pk for m in by_source.context["page_obj"]], [self.movement.pk])
+        unrelated = self.client.get(url, {"customer": "zzz-no-match"})
+        self.assertEqual(list(unrelated.context["page_obj"]), [])
+
+    def test_movements_filter_does_not_duplicate_rows(self):
+        resp = self.client.get(reverse("inventory:movements"), {"customer": "Dealer"})
+        ids = [m.pk for m in resp.context["page_obj"]]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_employee_sees_the_transfer_read_only(self):
+        self.client.force_login(self.emp)
+        resp = self.client.get(reverse("inventory:employee_movements"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Short Shop")
+        self.assertNotContains(resp, reverse("inventory:movement_delete", args=[self.movement.pk]))
+
+    def test_line_page_names_both_customers(self):
+        resp = self.client.get(reverse("inventory:line_detail", args=[self.line.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Transfer between customers")
+        self.assertContains(resp, '<span class="rd-text-muted small">To</span>', html=True)
+        self.assertContains(resp, "Short Shop")
+
+    def test_deleting_from_the_movements_page_undoes_the_transfer(self):
+        resp = self.client.post(
+            reverse("inventory:movement_delete", args=[self.movement.pk]), follow=True
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Movement deleted.")
+        self.assertEqual(self._qty(self.hub), 10)
+        self.assertEqual(self._qty(self.shop), 0)
+
+    def test_movements_page_query_count_does_not_grow_per_transfer(self):
+        url = reverse("inventory:movements")
+        self._count_queries(url)  # warm caches (session, content types)
+        baseline = self._count_queries(url)
+        self._transfer(qty=1)
+        self._transfer(qty=1)
+        self.assertEqual(self._count_queries(url), baseline)
+
+    def _count_queries(self, url):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as ctx:
+            self.client.get(url)
+        return len(ctx)

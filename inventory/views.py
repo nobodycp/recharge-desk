@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.contrib import messages
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -666,6 +666,7 @@ def inventory_movements(request):
     qs = SimStockMovement.objects.select_related(
         "product_line",
         "customer",
+        "to_customer",
         "sale",
         "created_by",
         "from_balance",
@@ -683,7 +684,11 @@ def inventory_movements(request):
             filter_active += 1
         customer_q = (d.get("customer") or "").strip()
         if customer_q:
-            qs = qs.filter(customer__name__icontains=customer_q)
+            # A transfer involves two customers; find it by either name.
+            qs = qs.filter(
+                Q(customer__name__icontains=customer_q)
+                | Q(to_customer__name__icontains=customer_q)
+            )
             filter_active += 1
         if d.get("date_from"):
             qs = qs.filter(created_at__date__gte=d["date_from"])
@@ -730,7 +735,7 @@ def inventory_line_detail(request, line_id):
 
     movements = (
         SimStockMovement.objects.filter(product_line=canonical)
-        .select_related("customer", "sale", "created_by")
+        .select_related("customer", "to_customer", "sale", "created_by")
         .order_by("-created_at")[:80]
     )
 

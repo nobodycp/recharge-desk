@@ -113,7 +113,7 @@
             <td class="text-nowrap small">{{ m.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
             <td>{{ m.get_movement_type_display }}</td>
             <td class="text-end tabular-nums rd-inventory-stock-table__qty">{{ m.quantity }}</td>
-            <td class="rd-inventory-stock-table__customer">{% if m.customer %}{{ m.customer.name }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+            <td class="rd-inventory-stock-table__customer">{% if m.movement_type == "customer_transfer" %}{% include "inventory/_movement_parties.html" %}{% elif m.customer %}{{ m.customer.name }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>
             <td class="small text-secondary text-truncate">{{ m.notes|truncatechars:60 }}</td>
           </tr>
         {% empty %}

@@ -48,7 +48,9 @@
                 <td class="rd-inventory-stock-table__line"><span class="fw-semibold">{{ m.product_line.name }}</span></td>
                 <td class="text-end tabular-nums rd-inventory-stock-table__qty">{{ m.quantity }}</td>
                 <td class="rd-inventory-stock-table__customer">
-                  {% if m.movement_type == "sale_consume" and m.from_balance and m.from_balance.location == "main" %}
+                  {% if m.movement_type == "customer_transfer" %}
+                    {% include "inventory/_movement_parties.html" %}
+                  {% elif m.movement_type == "sale_consume" and m.from_balance and m.from_balance.location == "main" %}
                     <span class="fw-semibold">{% trans "Main stock" %}</span>
                     {% if m.customer %}<div class="small rd-text-muted text-truncate">{{ m.customer.name }}</div>{% endif %}
                   {% elif m.movement_type == "sale_reversal" and m.to_balance and m.to_balance.location == "main" %}
@@ -102,7 +104,9 @@
             <div class="rd-mobile-kv__row">
               <span class="rd-mobile-k">{% trans "Customer" %}</span>
               <span class="rd-mobile-v text-truncate">
-                {% if m.movement_type == "sale_consume" and m.from_balance and m.from_balance.location == "main" %}
+                {% if m.movement_type == "customer_transfer" %}
+                  {% include "inventory/_movement_parties.html" %}
+                {% elif m.movement_type == "sale_consume" and m.from_balance and m.from_balance.location == "main" %}
                   {% trans "Main stock" %}{% if m.customer %} — {{ m.customer.name }}{% endif %}
                 {% elif m.movement_type == "sale_reversal" and m.to_balance and m.to_balance.location == "main" %}
                   {% trans "Main stock" %}{% if m.customer %} — {{ m.customer.name }}{% endif %}

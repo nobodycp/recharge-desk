@@ -11,7 +11,15 @@ class SimStockBalanceAdmin(admin.ModelAdmin):
 
 @admin.register(SimStockMovement)
 class SimStockMovementAdmin(admin.ModelAdmin):
-    list_display = ("movement_type", "product_line", "quantity", "customer", "sale", "created_at")
+    list_display = (
+        "movement_type",
+        "product_line",
+        "quantity",
+        "customer",
+        "to_customer",
+        "sale",
+        "created_at",
+    )
     list_filter = ("movement_type",)
     readonly_fields = ("created_at",)
 
