@@ -5398,7 +5398,7 @@ msgid "Move SIMs from main stock to a customer."
 msgstr "نقل شرائح من المخزون الرئيسي إلى زبون."
 #: templates/inventory/_allocate_from_main.html:36
 msgid "Customer name suggestions"
-msgstr "اقتراحات اسم الدافع"
+msgstr "اقتراحات اسم الزبون"
 
 #: templates/inventory/_allocate_from_main.html:59
 msgid "Allocate"
@@ -7448,3 +7448,69 @@ msgstr "بدون ICCID"
 
 msgid "Phone or serial"
 msgstr "رقم أو سيريال"
+
+msgid "Transfer between customers"
+msgstr "نقل بين الزبائن"
+
+msgid "receiving customer"
+msgstr "الزبون المستلم"
+
+msgid "Receiving customer"
+msgstr "الزبون المستلم"
+
+msgid "Choose the receiving customer from the suggestions."
+msgstr "اختر الزبون المستلم من قائمة الاقتراحات."
+
+msgid "Choose a different customer — the stock is already with this one."
+msgstr "اختر زبوناً آخر — المخزون موجود عند هذا الزبون أصلاً."
+
+#, python-format
+msgid "Only %(available)s available."
+msgstr "المتاح %(available)s فقط."
+
+msgid "Transfer to another customer"
+msgstr "نقل لزبون آخر"
+
+msgid ""
+"Move SIMs from this customer straight to another customer. Main stock does "
+"not change."
+msgstr ""
+"انقل شرائح من هذا الزبون مباشرة إلى زبون آخر. المخزون الرئيسي لا يتغيّر."
+
+msgid "Transfer"
+msgstr "نقل"
+
+msgid "Transfer to customer"
+msgstr "نقل لزبون"
+
+msgid "From"
+msgstr "من"
+
+msgid "To"
+msgstr "إلى"
+
+#, python-format
+msgid "Moved %(qty)s × %(line)s from “%(source)s” to “%(receiver)s”."
+msgstr "تم نقل %(qty)s × %(line)s من «%(source)s» إلى «%(receiver)s»."
+
+#, python-format
+msgid "Serial “%(serial)s” is not registered with “%(name)s” for %(line)s."
+msgstr "الرقم «%(serial)s» غير مسجّل عند «%(name)s» لخط %(line)s."
+
+#, python-format
+msgid "“%(name)s” has only %(available)s of %(line)s — cannot move %(qty)s."
+msgstr "«%(name)s» عنده %(available)s فقط من %(line)s — لا يمكن نقل %(qty)s."
+
+msgid ""
+"Cannot delete this transfer: the receiving customer no longer holds this "
+"stock. Adjust the balances instead."
+msgstr ""
+"لا يمكن حذف هذا النقل: الزبون المستلم لم يعد يملك هذا المخزون. عدّل الأرصدة "
+"يدوياً بدلاً من ذلك."
+
+msgid ""
+"Cannot delete this transfer: the customer it came from no longer exists. "
+"Adjust the balances instead."
+msgstr ""
+"لا يمكن حذف هذا النقل: الزبون الذي خرج منه المخزون لم يعد موجوداً. عدّل "
+"الأرصدة يدوياً بدلاً من ذلك."

@@ -1,0 +1,4 @@
+{% load i18n %}
+{# Both sides of a customer-to-customer transfer. Labels, not an arrow: arrows read backwards in RTL. #}
+<span class="d-block text-truncate"><span class="rd-text-muted small">{% trans "From" %}</span> {% if m.customer %}{{ m.customer.name }}{% else %}—{% endif %}</span>
+<span class="d-block text-truncate"><span class="rd-text-muted small">{% trans "To" %}</span> <span class="fw-semibold">{% if m.to_customer %}{{ m.to_customer.name }}{% else %}—{% endif %}</span></span>

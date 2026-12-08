@@ -1,8 +1,9 @@
 from decimal import Decimal
 
 from django.contrib import messages
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
@@ -23,6 +24,7 @@ from inventory.forms import (
     ReturnFromCustomerForm,
     SetBalanceQuantityForm,
     SimCardSearchForm,
+    TransferToCustomerForm,
 )
 from inventory.line_utils import canonical_product_line, distinct_sim_product_lines
 from inventory.models import SimCard, SimStockBalance, SimStockMovement
@@ -39,6 +41,7 @@ from inventory.services import (
     record_manual_sale,
     return_from_customer,
     set_balance_quantity,
+    transfer_between_customers,
 )
 
 
@@ -448,6 +451,52 @@ def inventory_customer_detail(request, pk):
         and request.POST.get("action") == "return"
     )
 
+    transfer_form = None
+    transfer_posted = (
+        not read_only
+        and request.method == "POST"
+        and request.POST.get("action") == "transfer"
+    )
+    if transfer_posted:
+        transfer_form = TransferToCustomerForm(request.POST, source=customer)
+        if transfer_form.is_valid():
+            d = transfer_form.cleaned_data
+            try:
+                movement = transfer_between_customers(
+                    from_customer=customer,
+                    to_customer=d["to_customer"],
+                    product_line=d["product_line"],
+                    qty=d["quantity"],
+                    notes=d.get("notes") or "",
+                    user=request.user,
+                    serials=parse_serial_list(d.get("serials") or ""),
+                )
+                messages.success(
+                    request,
+                    _("Moved %(qty)s × %(line)s from “%(source)s” to “%(receiver)s”.")
+                    % {
+                        "qty": movement.quantity,
+                        "line": movement.product_line.name,
+                        "source": customer.name,
+                        "receiver": d["to_customer"].name,
+                    },
+                )
+                # Keep the panel open on the same line: supplying several
+                # customers from one holder is done one transfer after another.
+                detail_url = reverse("inventory:customer_detail", args=[customer.pk])
+                return redirect(f"{detail_url}?transfer_line={d['product_line'].pk}")
+            except ValueError as exc:
+                messages.error(request, str(exc))
+    elif not read_only:
+        transfer_form = TransferToCustomerForm(source=customer)
+        preselect = (request.GET.get("transfer_line") or "").strip()
+        if preselect.isdigit() and int(preselect) in transfer_form.available:
+            transfer_form.fields["product_line"].initial = int(preselect)
+
+    transfer_panel_open = transfer_posted or (
+        not read_only and ("transfer" in request.GET or "transfer_line" in request.GET)
+    )
+
     return render(
         request,
         "inventory/customer_detail.html",
@@ -457,6 +506,8 @@ def inventory_customer_detail(request, pk):
             "balances": balances,
             "return_form": return_form,
             "return_panel_open": return_panel_open,
+            "transfer_form": transfer_form,
+            "transfer_panel_open": transfer_panel_open,
             "read_only": read_only,
             "base_template": _inventory_base_template(request),
         },
@@ -615,6 +666,7 @@ def inventory_movements(request):
     qs = SimStockMovement.objects.select_related(
         "product_line",
         "customer",
+        "to_customer",
         "sale",
         "created_by",
         "from_balance",
@@ -632,7 +684,11 @@ def inventory_movements(request):
             filter_active += 1
         customer_q = (d.get("customer") or "").strip()
         if customer_q:
-            qs = qs.filter(customer__name__icontains=customer_q)
+            # A transfer involves two customers; find it by either name.
+            qs = qs.filter(
+                Q(customer__name__icontains=customer_q)
+                | Q(to_customer__name__icontains=customer_q)
+            )
             filter_active += 1
         if d.get("date_from"):
             qs = qs.filter(created_at__date__gte=d["date_from"])
@@ -679,7 +735,7 @@ def inventory_line_detail(request, line_id):
 
     movements = (
         SimStockMovement.objects.filter(product_line=canonical)
-        .select_related("customer", "sale", "created_by")
+        .select_related("customer", "to_customer", "sale", "created_by")
         .order_by("-created_at")[:80]
     )
 

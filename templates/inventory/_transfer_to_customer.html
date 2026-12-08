@@ -1,0 +1,62 @@
+{% load i18n %}
+{% trans "Transfer to another customer" as transfer_title %}
+<div id="rd-transfer-panel">
+{% include "partials/filter_card_open.html" with filter_title=transfer_title active_count=0 card_open=transfer_panel_open hide_badge=True no_filter_badge=True %}
+    <p class="rd-text-muted small mb-3">{% trans "Move SIMs from this customer straight to another customer. Main stock does not change." %}</p>
+    {% include "partials/form_errors_toast.html" with errors=transfer_form.non_field_errors %}
+    <form method="post" class="rd-inventory-receive-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="transfer">
+      {{ transfer_form.to_customer }}
+      <div class="rd-inventory-receive-form__row">
+        <div class="rd-inv-field rd-inv-field--customer">
+          <label class="form-label" for="{{ transfer_form.to_customer_name.id_for_label }}">{{ transfer_form.to_customer_name.label }}</label>
+          <div
+            class="rd-field-group rd-payer-field-wrap"
+            id="rd-transfer-customer-ac-root"
+            data-rd-customer-ac
+            data-api-customer-lookup="{% url 'customers:api_customer_lookup' %}"
+            data-ac-input="{{ transfer_form.to_customer_name.id_for_label }}"
+            data-ac-list="rd-transfer-customer-ac-list"
+            data-ac-hidden="id_transfer_to_customer"
+            data-ac-exclude="{{ customer.pk }}"
+          >
+            <div class="rd-payer-ac-anchor">
+              {{ transfer_form.to_customer_name }}
+              <div
+                class="rd-payer-ac-list"
+                id="rd-transfer-customer-ac-list"
+                role="listbox"
+                aria-label="{% trans 'Customer name suggestions' %}"
+                hidden
+              ></div>
+            </div>
+          </div>
+          {% if transfer_form.to_customer.errors %}<div class="rd-field__error">{% for error in transfer_form.to_customer.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+        </div>
+        <div class="rd-inv-field rd-inv-field--line">
+          <label class="form-label" for="{{ transfer_form.product_line.id_for_label }}">{{ transfer_form.product_line.label }}</label>
+          {{ transfer_form.product_line }}
+          {% if transfer_form.product_line.errors %}<div class="rd-field__error">{% for error in transfer_form.product_line.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+        </div>
+        <div class="rd-inv-field rd-inv-field--qty">
+          <label class="form-label" for="{{ transfer_form.quantity.id_for_label }}">{{ transfer_form.quantity.label }}</label>
+          {{ transfer_form.quantity }}
+          {% if transfer_form.quantity.errors %}<div class="rd-field__error">{% for error in transfer_form.quantity.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+        </div>
+        <div class="rd-inv-field rd-inv-field--notes">
+          <label class="form-label" for="{{ transfer_form.notes.id_for_label }}">{{ transfer_form.notes.label }}</label>
+          {{ transfer_form.notes }}
+        </div>
+        <div class="rd-inv-field rd-inv-field--serials">
+          <label class="form-label" for="{{ transfer_form.serials.id_for_label }}">{{ transfer_form.serials.label }}</label>
+          {{ transfer_form.serials }}
+        </div>
+        <div class="rd-inv-field rd-inv-field--submit">
+          <button type="submit" class="btn btn-primary btn-sm w-100">{% trans "Transfer" %}</button>
+        </div>
+      </div>
+      {% if transfer_form.serials.help_text %}<div class="form-text mt-1">{{ transfer_form.serials.help_text }}</div>{% endif %}
+    </form>
+{% include "partials/filter_card_close.html" %}
+</div>

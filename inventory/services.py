@@ -193,6 +193,35 @@ def _move_cards_to_main(
         card.save(update_fields=["status", "customer", "movement", "updated_at"])
 
 
+def _move_cards_between_customers(
+    *,
+    serials: list[str],
+    product_line: ProductLine,
+    from_customer: Customer,
+    to_customer: Customer,
+    movement: SimStockMovement,
+) -> None:
+    for serial in serials:
+        card = (
+            SimCard.objects.select_for_update()
+            .filter(
+                serial_or_iccid__iexact=serial,
+                product_line=product_line,
+                status=SimCard.Status.WITH_CUSTOMER,
+                customer=from_customer,
+            )
+            .first()
+        )
+        if card is None:
+            raise ValueError(
+                _("Serial “%(serial)s” is not registered with “%(name)s” for %(line)s.")
+                % {"serial": serial, "name": from_customer.name, "line": product_line.name}
+            )
+        card.customer = to_customer
+        card.movement = movement
+        card.save(update_fields=["customer", "movement", "updated_at"])
+
+
 def _consume_card_for_sale(
     *,
     serial: str,
@@ -245,6 +274,7 @@ def _record_movement(
     from_balance: SimStockBalance | None = None,
     to_balance: SimStockBalance | None = None,
     customer: Customer | None = None,
+    to_customer: Customer | None = None,
     sale: Sale | None = None,
     notes: str = "",
 ) -> SimStockMovement:
@@ -256,6 +286,7 @@ def _record_movement(
         from_balance=from_balance,
         to_balance=to_balance,
         customer=customer,
+        to_customer=to_customer,
         sale=sale,
         notes=(notes or "").strip(),
         created_by=user,
@@ -388,6 +419,95 @@ def return_from_customer(
     return movement
 
 
+def _existing_customer_balance_for_update(
+    *, product_line: ProductLine, customer: Customer
+) -> SimStockBalance | None:
+    """Lock a customer's balance row without creating an empty one."""
+    return (
+        SimStockBalance.objects.select_for_update()
+        .filter(
+            location=SimStockBalance.Location.CUSTOMER,
+            product_line=product_line,
+            customer=customer,
+        )
+        .first()
+    )
+
+
+@transaction.atomic
+def transfer_between_customers(
+    *,
+    from_customer: Customer,
+    to_customer: Customer,
+    product_line: ProductLine,
+    qty: int,
+    notes: str,
+    user,
+    serials: list[str] | None = None,
+) -> SimStockMovement:
+    """Move SIM stock straight from one customer to another (main stock untouched)."""
+    if qty < 1:
+        raise ValueError(_("Quantity must be at least 1."))
+    if from_customer.pk == to_customer.pk:
+        raise ValueError(_("Choose a different customer — the stock is already with this one."))
+    serials = serials or []
+    validate_serial_count(serials=serials, qty=qty)
+    line = _stock_line(product_line)
+
+    def lock_receiver() -> SimStockBalance:
+        return _get_balance_for_update(
+            location=SimStockBalance.Location.CUSTOMER,
+            product_line=line,
+            customer=to_customer,
+        )
+
+    # Lock the two rows in customer order so opposite transfers running at
+    # the same time cannot deadlock.
+    if from_customer.pk < to_customer.pk:
+        source = _existing_customer_balance_for_update(product_line=line, customer=from_customer)
+        receiver = lock_receiver()
+    else:
+        receiver = lock_receiver()
+        source = _existing_customer_balance_for_update(product_line=line, customer=from_customer)
+
+    available = source.quantity if source is not None else 0
+    if available < qty:
+        raise ValueError(
+            _("“%(name)s” has only %(available)s of %(line)s — cannot move %(qty)s.")
+            % {
+                "name": from_customer.name,
+                "available": available,
+                "line": line.name,
+                "qty": qty,
+            }
+        )
+
+    source.quantity -= qty
+    receiver.quantity += qty
+    source.save(update_fields=["quantity"])
+    receiver.save(update_fields=["quantity"])
+    movement = _record_movement(
+        movement_type=SimStockMovement.MovementType.CUSTOMER_TRANSFER,
+        product_line=line,
+        quantity=qty,
+        user=user,
+        from_balance=source,
+        to_balance=receiver,
+        customer=from_customer,
+        to_customer=to_customer,
+        notes=notes,
+    )
+    if serials:
+        _move_cards_between_customers(
+            serials=serials,
+            product_line=line,
+            from_customer=from_customer,
+            to_customer=to_customer,
+            movement=movement,
+        )
+    return movement
+
+
 def ensure_main_balance(product_line: ProductLine) -> SimStockBalance:
     """Get or create the main-stock row for a product line."""
     return _get_balance_for_update(
@@ -490,6 +610,31 @@ def delete_movement(*, movement: SimStockMovement, user) -> None:
         else None
     )
 
+    is_transfer = locked.movement_type == SimStockMovement.MovementType.CUSTOMER_TRANSFER
+    if is_transfer:
+        # Undoing a transfer must touch both customers or neither: crediting
+        # one side alone would create or lose stock.
+        if to_balance is None:
+            raise ValueError(
+                _(
+                    "Cannot delete this transfer: the receiving customer no longer "
+                    "holds this stock. Adjust the balances instead."
+                )
+            )
+        if from_balance is None:
+            if locked.customer_id is None:
+                raise ValueError(
+                    _(
+                        "Cannot delete this transfer: the customer it came from no "
+                        "longer exists. Adjust the balances instead."
+                    )
+                )
+            from_balance = _get_balance_for_update(
+                location=SimStockBalance.Location.CUSTOMER,
+                product_line=locked.product_line,
+                customer=locked.customer,
+            )
+
     if to_balance is not None and to_balance.quantity < locked.quantity:
         raise ValueError(
             _(
@@ -522,6 +667,10 @@ def delete_movement(*, movement: SimStockMovement, user) -> None:
             card.customer = locked.customer
             card.movement = None
             card.save(update_fields=["status", "customer", "movement", "updated_at"])
+        elif is_transfer:
+            card.customer = locked.customer
+            card.movement = None
+            card.save(update_fields=["customer", "movement", "updated_at"])
         else:
             card.movement = None
             card.save(update_fields=["movement", "updated_at"])

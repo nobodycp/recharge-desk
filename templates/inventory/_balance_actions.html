@@ -7,6 +7,8 @@
   data-inv-edit-url="{% url 'inventory:customer_set' customer.pk balance.pk %}"
   data-inv-manual-sale-url="{% url 'inventory:customer_manual_sale' customer.pk balance.pk %}"
   data-inv-clear-url="{% url 'inventory:customer_clear' customer.pk balance.pk %}"
+  {% if balance.quantity > 0 %}data-inv-transfer-url="{% url 'inventory:customer_detail' customer.pk %}?transfer_line={{ balance.product_line_id }}"{% endif %}
+  data-inv-label-transfer="{% trans 'Transfer to customer' %}"
   data-inv-qty="{{ balance.quantity }}"
   data-inv-max="{{ balance.quantity }}"
   data-inv-next="{{ next_url }}"

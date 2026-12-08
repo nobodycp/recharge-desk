@@ -878,6 +878,37 @@ AR: dict[str, str] = {
     "Return from customer": "مرتجع من زبون",
     "Sale consume": "خصم بيع",
     "Sale reversal": "استرجاع بيع",
+    "Transfer between customers": "نقل بين الزبائن",
+    "receiving customer": "الزبون المستلم",
+    "Receiving customer": "الزبون المستلم",
+    "Choose the receiving customer from the suggestions.": "اختر الزبون المستلم من قائمة الاقتراحات.",
+    "Choose a different customer — the stock is already with this one.": (
+        "اختر زبوناً آخر — المخزون موجود عند هذا الزبون أصلاً."
+    ),
+    "Only %(available)s available.": "المتاح %(available)s فقط.",
+    "Transfer to another customer": "نقل لزبون آخر",
+    "Move SIMs from this customer straight to another customer. Main stock does not change.": (
+        "انقل شرائح من هذا الزبون مباشرة إلى زبون آخر. المخزون الرئيسي لا يتغيّر."
+    ),
+    "Transfer": "نقل",
+    "Transfer to customer": "نقل لزبون",
+    "From": "من",
+    "To": "إلى",
+    "Moved %(qty)s × %(line)s from “%(source)s” to “%(receiver)s”.": (
+        "تم نقل %(qty)s × %(line)s من «%(source)s» إلى «%(receiver)s»."
+    ),
+    "Serial “%(serial)s” is not registered with “%(name)s” for %(line)s.": (
+        "الرقم «%(serial)s» غير مسجّل عند «%(name)s» لخط %(line)s."
+    ),
+    "“%(name)s” has only %(available)s of %(line)s — cannot move %(qty)s.": (
+        "«%(name)s» عنده %(available)s فقط من %(line)s — لا يمكن نقل %(qty)s."
+    ),
+    "Cannot delete this transfer: the receiving customer no longer holds this stock. Adjust the balances instead.": (
+        "لا يمكن حذف هذا النقل: الزبون المستلم لم يعد يملك هذا المخزون. عدّل الأرصدة يدوياً بدلاً من ذلك."
+    ),
+    "Cannot delete this transfer: the customer it came from no longer exists. Adjust the balances instead.": (
+        "لا يمكن حذف هذا النقل: الزبون الذي خرج منه المخزون لم يعد موجوداً. عدّل الأرصدة يدوياً بدلاً من ذلك."
+    ),
     "from balance": "من الرصيد",
     "to balance": "إلى الرصيد",
     "A reason is required for adjustments.": "سبب التسوية مطلوب.",
