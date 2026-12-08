@@ -19,7 +19,11 @@
           <div
             class="rd-field-group rd-payer-field-wrap"
             id="rd-allocate-customer-ac-root"
+            data-rd-customer-ac
             data-api-customer-lookup="{% url 'customers:api_customer_lookup' %}"
+            data-ac-input="id_allocate_customer_search"
+            data-ac-list="rd-allocate-customer-ac-list"
+            data-ac-hidden="id_allocate_customer"
           >
             <div class="rd-payer-ac-anchor">
               <input

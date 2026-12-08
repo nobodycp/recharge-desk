@@ -316,3 +316,33 @@ class TransferDeleteTests(TransferTestBase):
         self.assertEqual(self._qty(self.hub), 4)
         self.assertTrue(SimStockMovement.objects.filter(pk=movement.pk).exists())
         self.assertTrue(SimStockMovement.objects.filter(pk=back.pk).exists())
+
+
+class SharedCustomerAutocompleteTests(TransferTestBase):
+    def test_allocate_picker_keeps_its_ids_and_loads_the_shared_script(self):
+        self.client.force_login(self.mgmt)
+        resp = self.client.get(reverse("inventory:customers"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "js/inventory-customer-ac.js")
+        self.assertNotContains(resp, "function initCustomerAc")
+        body = resp.content.decode()
+        self.assertRegex(
+            body,
+            r'id="rd-allocate-customer-ac-root"[^>]*\bdata-rd-customer-ac\b',
+        )
+        for attr in (
+            'data-ac-input="id_allocate_customer_search"',
+            'data-ac-list="rd-allocate-customer-ac-list"',
+            'data-ac-hidden="id_allocate_customer"',
+            'id="id_allocate_customer_search"',
+            'id="rd-allocate-customer-ac-list"',
+            'id="id_allocate_customer"',
+        ):
+            self.assertIn(attr, body)
+        self.assertContains(resp, reverse("customers:api_customer_lookup"))
+
+    def test_employee_list_does_not_load_the_picker_script(self):
+        self.client.force_login(self.emp)
+        resp = self.client.get(reverse("inventory:employee_customers"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, "js/inventory-customer-ac.js")
