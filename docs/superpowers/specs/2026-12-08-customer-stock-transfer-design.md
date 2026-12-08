@@ -69,7 +69,7 @@ Entry point: the customer stock page (`inventory:customer_detail`), management o
   - Product line: only lines this customer holds, each labelled with the available quantity.
   - Quantity, notes, optional serials.
   - POST `action=transfer` to the same URL (existing `action=return` untouched).
-- After success: toast "Moved N × line from A to B", redirect back to the same page with the panel still open (`?transfer=1`) so several customers can be supplied in a row.
+- After success: toast "Moved N × line from A to B", redirect back to the same page with the panel still open and the same line selected (`?transfer_line=<line>`) so several customers can be supplied in a row.
 - Errors: form-wide → toast; field errors under their field (receiver not picked, typed name does not match the picked customer, same customer, quantity above available).
 - Row "Actions" menu on customer balances (stock page and customer stock list) gains **"Transfer to customer"**, a link to the stock page with the panel open and the line preselected (`?transfer_line=<line id>`). Hidden for zero balances.
 - Movements page and the line page "Recent movements": a transfer row shows "From A / To B". The movements customer filter matches either side. The movement-type filter lists the new type automatically.

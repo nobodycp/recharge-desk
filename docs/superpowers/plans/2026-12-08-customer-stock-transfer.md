@@ -89,7 +89,7 @@
 
 - [ ] Failing tests (`TransferViewTests`):
   - panel rendered for management when the customer has stock; absent for employees and for customers without stock
-  - POST happy path → 302 to `…?transfer=1`, balances moved, toast text names both customers
+  - POST happy path → 302 to `…?transfer_line=<line>`, balances moved, toast text names both customers
   - POST without receiver / with mismatching name / same customer / quantity above available → 200, no movement, error shown, panel open
   - POST on the employee route does nothing
   - `?transfer_line=<id>` opens the panel with the line selected

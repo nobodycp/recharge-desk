@@ -399,7 +399,9 @@ class TransferViewTests(TransferTestBase):
 
     def test_post_moves_stock_and_returns_to_the_open_panel(self):
         resp = self._post(notes="Shortage cover")
-        self.assertRedirects(resp, f"{self.url}?transfer=1", fetch_redirect_response=False)
+        self.assertRedirects(
+            resp, f"{self.url}?transfer_line={self.line.pk}", fetch_redirect_response=False
+        )
         self.assertEqual(self._qty(self.hub), 6)
         self.assertEqual(self._qty(self.shop), 4)
         movement = self._transfers().get()
@@ -410,6 +412,39 @@ class TransferViewTests(TransferTestBase):
         self.assertTrue(page.context["transfer_panel_open"])
         self.assertContains(page, "Moved 4 × Hot from “Hub Dealer” to “Short Shop”.")
         self.assertContains(page, "Hot (6)")
+
+    def test_the_line_stays_selected_after_a_transfer(self):
+        other_line = ProductLine.objects.create(company=self.company, name="Partner")
+        receive_main_stock(product_line=other_line, qty=5, notes="", user=self.mgmt)
+        allocate_to_customer(
+            customer=self.hub, product_line=other_line, qty=3, notes="", user=self.mgmt
+        )
+        resp = self._post(product_line=other_line.pk, quantity=1)
+        page = self.client.get(resp["Location"])
+        self.assertContains(
+            page, f'<option value="{other_line.pk}" selected>Partner (2)</option>', html=True
+        )
+
+    def test_moving_the_last_of_a_line_leaves_the_page_usable(self):
+        other_line = ProductLine.objects.create(company=self.company, name="Partner")
+        receive_main_stock(product_line=other_line, qty=5, notes="", user=self.mgmt)
+        allocate_to_customer(
+            customer=self.hub, product_line=other_line, qty=3, notes="", user=self.mgmt
+        )
+        resp = self._post(product_line=other_line.pk, quantity=3)
+        page = self.client.get(resp["Location"])
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(page.context["transfer_panel_open"])
+        self.assertNotContains(page, "Partner (")
+        self.assertContains(
+            page, f'<option value="{self.line.pk}" selected>Hot (10)</option>', html=True
+        )
+
+    def test_moving_everything_returns_to_a_page_without_the_panel(self):
+        resp = self._post(quantity=10)
+        page = self.client.get(resp["Location"])
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'id="rd-transfer-panel"')
 
     def test_post_with_serials_moves_the_cards(self):
         receive_main_stock(

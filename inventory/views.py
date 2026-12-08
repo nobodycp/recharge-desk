@@ -481,10 +481,10 @@ def inventory_customer_detail(request, pk):
                         "receiver": d["to_customer"].name,
                     },
                 )
-                # Keep the panel open: supplying several customers from one
-                # holder is done one transfer after another.
+                # Keep the panel open on the same line: supplying several
+                # customers from one holder is done one transfer after another.
                 detail_url = reverse("inventory:customer_detail", args=[customer.pk])
-                return redirect(f"{detail_url}?transfer=1")
+                return redirect(f"{detail_url}?transfer_line={d['product_line'].pk}")
             except ValueError as exc:
                 messages.error(request, str(exc))
     elif not read_only:
