@@ -5398,7 +5398,7 @@ msgid "Move SIMs from main stock to a customer."
 msgstr "نقل شرائح من المخزون الرئيسي إلى زبون."
 #: templates/inventory/_allocate_from_main.html:36
 msgid "Customer name suggestions"
-msgstr "اقتراحات اسم الدافع"
+msgstr "اقتراحات اسم الزبون"
 
 #: templates/inventory/_allocate_from_main.html:59
 msgid "Allocate"
