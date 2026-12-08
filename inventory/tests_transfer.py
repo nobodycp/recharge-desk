@@ -542,3 +542,45 @@ class TransferViewTests(TransferTestBase):
         self.assertEqual(self._qty(self.hub), 8)
         self.assertEqual(self._main_qty(), 12)
         self.assertFalse(self._transfers().exists())
+
+
+class TransferRowActionTests(TransferTestBase):
+    def setUp(self):
+        self._stock_hub(qty=10, main=20)
+        self.client.force_login(self.mgmt)
+        self.transfer_url = (
+            f"{reverse('inventory:customer_detail', args=[self.hub.pk])}"
+            f"?transfer_line={self.line.pk}"
+        )
+
+    def test_customer_rows_offer_transfer_on_the_list_and_the_stock_page(self):
+        for url in (
+            reverse("inventory:customers"),
+            reverse("inventory:customer_detail", args=[self.hub.pk]),
+        ):
+            with self.subTest(url=url):
+                resp = self.client.get(url)
+                self.assertContains(resp, f'data-inv-transfer-url="{self.transfer_url}"')
+                self.assertContains(resp, 'data-inv-label-transfer="Transfer to customer"')
+
+    def test_empty_customer_rows_do_not_offer_transfer(self):
+        balance = SimStockBalance.objects.get(
+            location=SimStockBalance.Location.CUSTOMER, customer=self.hub
+        )
+        balance.quantity = 0
+        balance.save(update_fields=["quantity"])
+        resp = self.client.get(reverse("inventory:customer_detail", args=[self.hub.pk]))
+        self.assertContains(resp, "rd-inv-actions-toggle")
+        self.assertNotContains(resp, "data-inv-transfer-url")
+
+    def test_main_stock_rows_do_not_offer_transfer(self):
+        resp = self.client.get(reverse("inventory:main"))
+        self.assertContains(resp, "rd-inv-actions-toggle")
+        self.assertNotContains(resp, "data-inv-transfer-url")
+
+    def test_actions_script_renders_the_transfer_item_as_a_link(self):
+        from django.contrib.staticfiles import finders
+
+        source = open(finders.find("js/inventory-actions.js"), encoding="utf-8").read()
+        self.assertIn("d.invTransferUrl", source)
+        self.assertIn("d.invLabelTransfer", source)

@@ -268,6 +268,15 @@
         d.invLabelManualSale || ""
       );
     }
+    if (d.invTransferUrl) {
+      // A plain link: the transfer form lives on the customer stock page.
+      html +=
+        '<a class="rd-inv-actions-popover__item text-decoration-none" href="' +
+        escapeAttr(d.invTransferUrl) +
+        '">' +
+        escapeAttr(d.invLabelTransfer || "") +
+        "</a>";
+    }
     if (d.invSetUrl) {
       html += actionBtn("set", d.invSetUrl, d.invTitleSet || "", d.invLabelSet || "");
     }
